@@ -1,0 +1,12 @@
+# NAME: Nikke
+# SOURCE: Blackmatrix7 ios_rule_script
+# FORMAT: Loon merged rule
+# TOTAL: 7
+#
+DOMAIN-SUFFIX,anticheatexpert.com
+DOMAIN-SUFFIX,centauriglobal.com
+DOMAIN-SUFFIX,gamepass.com
+DOMAIN-SUFFIX,iegcom.com
+DOMAIN-SUFFIX,intlgame.com
+DOMAIN-SUFFIX,nikke-kr.com
+IP-CIDR,43.152.114.31/32,no-resolve
