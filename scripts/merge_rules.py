@@ -198,29 +198,20 @@ def process_service(service_dir: Path) -> str | None:
 
     main_file = find_main_rule(service_dir)
 
-    # 没有主规则文件，例如纯 README 目录
-    if main_file is None:
-        print(
-            f"[跳过] {service_name}: "
-            f"没有找到主规则文件"
-        )
+    domain_file = find_domain_rule(service_dir)
+    if main_file is None and domain_file is None:
         return None
 
     print()
     print("=" * 60)
     print(f"[处理] {service_name}")
 
-    main_lines = read_rules(main_file)
-
-    domain_file = find_domain_rule(service_dir)
+    main_lines = read_rules(main_file) if main_file else []
 
     domain_lines = []
 
     if domain_file is not None:
-        print(
-            f"[合并] {main_file.name} + "
-            f"{domain_file.name}"
-        )
+        print(f"[域名规则] {domain_file.name}")
 
         domain_lines = read_rules(domain_file)
 
@@ -263,14 +254,11 @@ def process_service(service_dir: Path) -> str | None:
             f"{service_name}: 合并结果为空"
         )
 
-    OUTPUT_DIR.mkdir(
+    relative_output = service_dir.relative_to(LOON_DIR).parent / f"{service_name}.list"
+    output_file = OUTPUT_DIR / relative_output
+    output_file.parent.mkdir(
         parents=True,
         exist_ok=True,
-    )
-
-    output_file = (
-        OUTPUT_DIR
-        / f"{service_name}.list"
     )
 
     with output_file.open(
@@ -306,15 +294,15 @@ def process_service(service_dir: Path) -> str | None:
         f"共 {len(final_rules)} 条"
     )
 
-    return output_file.name
+    return relative_output.as_posix()
 
 
 def remove_old_rules(generated_files: set[str]) -> None:
     if not OUTPUT_DIR.exists():
         return
 
-    for path in OUTPUT_DIR.glob("*.list"):
-        if path.name not in generated_files:
+    for path in OUTPUT_DIR.rglob("*.list"):
+        if path.relative_to(OUTPUT_DIR).as_posix() not in generated_files:
             print(
                 f"[删除] 上游已经不存在: "
                 f"{path.name}"
@@ -331,7 +319,7 @@ def main() -> None:
 
     service_dirs = [
         path
-        for path in LOON_DIR.iterdir()
+        for path in LOON_DIR.rglob("*")
         if path.is_dir()
     ]
 
@@ -347,24 +335,13 @@ def main() -> None:
     generated_files = set()
 
     for service_dir in service_dirs:
-        try:
-            result = process_service(
-                service_dir
-            )
-        except RuntimeError as error:
-            # 单个规则出错时保留旧文件，不影响其他规则更新
-            print(
-                f"[出错] {service_dir.name}: {error}，"
-                f"保留旧文件"
-            )
-            generated_files.add(
-                f"{service_dir.name}.list"
-            )
-            continue
+        result = process_service(service_dir)
 
         if result:
             generated_files.add(result)
 
+    if not generated_files:
+        raise RuntimeError("未生成任何规则，停止更新")
     remove_old_rules(
         generated_files
     )
